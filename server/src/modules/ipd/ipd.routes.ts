@@ -14,8 +14,7 @@ import { prisma } from '../../lib/prisma';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRecord, assertSameHospitalRelations, decimal } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
-import { createPdfResponse, drawHospitalHeader } from '../../lib/pdf';
+import { createPdfResponse, drawHospitalHeader, finalizePdfResponse } from '../../lib/pdf';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -158,7 +157,6 @@ router.post('/beds', requireRoles(Role.HOSPITAL_ADMIN), async (req: Request, res
         input.dailyRateOverride != null ? decimal(input.dailyRateOverride.toFixed(2)) : null
     }
   });
-  emitHospitalEvent(req.auth!.hospitalId!, 'bed:updated', { bedId: created.id });
   sendSuccess(res, created, 201);
 });
 
@@ -180,7 +178,6 @@ router.patch(
       where: { id },
       data: { status: status as BedStatus }
     });
-    emitHospitalEvent(req.auth!.hospitalId!, 'bed:updated', { bedId: id });
     sendSuccess(res, updated);
   }
 );
@@ -340,8 +337,6 @@ router.post(
         ipAddress: req.ip
       });
 
-      emitHospitalEvent(hospitalId, 'bed:updated', { bedId: input.bedId, admissionId: admission.id });
-      emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'ipd' });
       sendSuccess(res, admission, 201);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -400,7 +395,6 @@ router.post(
       return nextAdmission;
     });
 
-    emitHospitalEvent(hospitalId, 'bed:updated', { admissionId: id });
     sendSuccess(res, updated);
   }
 );
@@ -552,7 +546,6 @@ router.post(
       });
     });
 
-    emitHospitalEvent(hospitalId, 'billing:updated', { admissionId: id });
     sendSuccess(res, invoice, 201);
   }
 );
@@ -694,9 +687,6 @@ router.post(
       ipAddress: req.ip
     });
 
-    emitHospitalEvent(hospitalId, 'bed:updated', { admissionId: id });
-    emitHospitalEvent(hospitalId, 'billing:updated', { admissionId: id });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'ipd' });
     sendSuccess(res, result);
   }
 );
@@ -757,7 +747,7 @@ router.get('/admissions/:id/discharge-pdf', async (req: Request, res: Response) 
   }
 
   doc.moveDown(1.5).fontSize(10).fillColor('#0f172a').text(`Authorized Signatory: ${admission.doctor.user.fullName}`, { align: 'right' });
-  doc.end();
+  await finalizePdfResponse(doc, res);
 });
 
 export default router;

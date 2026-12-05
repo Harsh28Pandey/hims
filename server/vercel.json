@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npx prisma generate && npm run build",
+  "crons": [
+    {
+      "path": "/api/v1/cron/cleanup",
+      "schedule": "0 2 * * *"
+    }
+  ]
+}

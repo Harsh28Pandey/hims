@@ -10,12 +10,18 @@ afterAll(async () => {
 });
 
 describe('Phase 1: Health, Docs & Seed Verification', () => {
-  it('returns healthy status with connected database', async () => {
+  it('returns healthy status with connected database on /api/health and /api/v1/health', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.status).toBe('ok');
     expect(res.body.data.database).toBe('connected');
+
+    const v1Res = await request(app).get('/api/v1/health');
+    expect(v1Res.status).toBe(200);
+    expect(v1Res.body.success).toBe(true);
+    expect(v1Res.body.data.status).toBe('ok');
+    expect(v1Res.body.data.database).toBe('connected');
   });
 
   it('serves API v1 metadata endpoint', async () => {

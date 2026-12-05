@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { HospitalStatus, Role } from '@prisma/client';
 import { env } from '../../config/env';
 import { prisma } from '../../lib/prisma';
+import { PostgresRateLimitStore } from '../../lib/rateLimitStore';
 import { ForbiddenError, sendSuccess, UnauthorizedError } from '../../lib/errors';
 import { authenticate, signAccessToken, verifyCsrf } from '../../middleware/auth';
 import { recordAuditLog } from '../../lib/audit';
@@ -54,6 +55,7 @@ function clearAuthCookies(res: Response): void {
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 15,
+  store: new PostgresRateLimitStore(),
   standardHeaders: true,
   legacyHeaders: false,
   keyGenerator: (req) => `${ipKeyGenerator(req.ip || '')}:${String(req.body?.email || '').toLowerCase()}`,

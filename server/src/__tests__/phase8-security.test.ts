@@ -2,6 +2,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../app';
 import { prisma } from '../lib/prisma';
+import { env } from '../config/env';
 
 const app = createApp();
 
@@ -69,5 +70,35 @@ describe('Phase 8: Security Controls, PDF AuthZ & Production Safety', () => {
         .set('Authorization', `Bearer ${patToken}`);
       expect(crossInvPdf.status).toBe(403);
     }
+  });
+
+  it('protects cron cleanup with CRON_SECRET and persists login rate limits in PostgreSQL', async () => {
+    const unauthorizedCron = await request(app).get('/api/v1/cron/cleanup');
+    expect(unauthorizedCron.status).toBe(401);
+
+    const wrongCron = await request(app)
+      .get('/api/v1/cron/cleanup')
+      .set('Authorization', 'Bearer wrong-secret-value');
+    expect(wrongCron.status).toBe(401);
+
+    const authorizedCron = await request(app)
+      .get('/api/v1/cron/cleanup')
+      .set('Authorization', `Bearer ${env.CRON_SECRET}`);
+    expect(authorizedCron.status).toBe(200);
+    expect(authorizedCron.body.success).toBe(true);
+
+    const testEmail = `ratelimit-${Date.now()}@apollocare.demo`;
+    await prisma.rateLimitBucket.deleteMany({ where: { key: { contains: testEmail } } });
+
+    const firstAttempt = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: testEmail, password: 'WrongPassword123!' });
+    expect(firstAttempt.status).toBe(401);
+
+    const bucket = await prisma.rateLimitBucket.findFirst({ where: { key: { contains: testEmail } } });
+    expect(bucket).not.toBeNull();
+    expect(bucket!.count).toBeGreaterThanOrEqual(1);
+
+    await prisma.rateLimitBucket.deleteMany({ where: { key: { contains: testEmail } } });
   });
 });

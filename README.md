@@ -1,6 +1,6 @@
 # HIMS — Complete Digital Solution for Modern Hospitals
 
-Multi-tenant Hospital Information Management System (HIMS) built with React, Vite, TypeScript, Tailwind CSS, TanStack Query, React Hook Form, Zod, Recharts, Node.js, Express, Prisma ORM, PostgreSQL, and Socket.IO.
+Multi-tenant Hospital Information Management System (HIMS) built with React, Vite, TypeScript, Tailwind CSS, TanStack Query, React Hook Form, Zod, Recharts, Node.js, Express, Prisma ORM, and PostgreSQL. Supports both localhost (native or Docker) and two-project Vercel serverless deployment.
 
 ## Key Engineering & Architectural Decisions
 
@@ -11,7 +11,10 @@ Multi-tenant Hospital Information Management System (HIMS) built with React, Vit
   - **Bed Exclusivity**: Enforced by unique `active_bed_id` on active IPD admissions combined with PostgreSQL transactions locking available beds.
   - **Currency Precision**: All monetary values (`INR ₹`) use `DECIMAL(12, 2)` / `DECIMAL(10, 2)` and exact Prisma `Decimal` arithmetic rather than floating-point math.
   - **FEFO Pharmacy Control**: Dispensing runs inside transactions ordering valid non-expired batches by earliest expiry date first while blocking expired or insufficient stock.
-- **Auth & Security**: Short-lived JWT access tokens kept in memory paired with rotating opaque refresh tokens stored as SHA-256 hashes in `httpOnly` cookies (`hims_refresh`), token-family reuse detection, double-submit CSRF protection, Helmet headers, strict CORS, login rate limiting, Zod validation, and persistent audit logs.
+- **Auth & Security**: Short-lived JWT access tokens kept in memory paired with rotating opaque refresh tokens stored as SHA-256 hashes in `httpOnly` cookies (`hims_refresh`), token-family reuse detection, double-submit CSRF protection, Helmet headers, strict CORS, Zod validation, daily `CRON_SECRET`-protected cleanup, and persistent audit logs.
+- **Rate Limiting & Sessions**: Login rate limiting stores counters cleanly in PostgreSQL (`rate_limit_buckets`) rather than memory, alongside PostgreSQL-backed rotating `httpOnly` refresh tokens (`refresh_tokens`).
+- **Live Sync Without WebSockets**: OPD queue, IPD bed map, and live hospital dashboards auto-refresh every 10 seconds via TanStack Query polling (`refetchInterval: 10000`) so the stack runs reliably on both localhost and stateless Vercel Functions.
+- **Same-Origin API Proxy**: The frontend calls relative `/api/v1`. Locally Vite proxies `/api` to `http://localhost:5000`; on Vercel `client/vercel.json` rewrites `/api/:path*` to the `server` Vercel project so auth cookies remain first-party.
 - **Payments Disclaimer**: Supports `Cash`, plus simulated `UPI (Demo)` and `Card (Demo)` payment methods clearly labelled as Demo—no external payment gateway is connected.
 
 ## Demo Credentials
@@ -50,9 +53,9 @@ From a fresh clone:
 docker compose up --build
 ```
 
-- Web Application: `http://localhost:5173`
-- API Health Check: `http://localhost:4000/api/health`
-- Swagger OpenAPI Docs: `http://localhost:4000/api/docs`
+- Web Application: `http://localhost:5173` (calls `/api/v1` via Vite proxy)
+- API Direct Health Check: `http://localhost:5000/api/v1/health` (and `/api/health`)
+- Swagger / OpenAPI Reference: `http://localhost:5000/api/docs`
 
 ## Running Without Docker (Windows, macOS, Linux)
 
@@ -71,7 +74,7 @@ docker compose up --build
   Copy-Item .env.example .env
   ```
 
-Update `DATABASE_URL` in `.env` if your local PostgreSQL username, password, or port differs.
+Verify `DATABASE_URL` and `DIRECT_URL` in `.env` point to your localhost PostgreSQL instance, with `PORT=5000` and `VITE_API_URL=/api/v1`.
 
 ### 2. Install, Migrate & Seed Backend
 
@@ -104,6 +107,7 @@ npm test
 npm run test:e2e
 ```
 
-## Production Deployment (Ubuntu VPS)
+## Deployment
 
-See [deploy/DEPLOYMENT.md](./deploy/DEPLOYMENT.md) for full beginner-friendly Ubuntu VPS setup, Nginx reverse proxy, Let's Encrypt HTTPS + auto-renewal, daily `pg_dump` backup/restore scripts, and High Availability guidance.
+- **Vercel (Two-Project Monorepo — API + Web SPA)**: See [DEPLOYMENT_VERCEL.md](./DEPLOYMENT_VERCEL.md) for complete beginner steps (Neon/Prisma Postgres setup, `server` & `client` projects, environment variables, one-time migration/seed, `/api/:path*` + SPA rewrites, and provider backups).
+- **Ubuntu VPS (Docker + Nginx + SSL)**: See [deploy/DEPLOYMENT.md](./deploy/DEPLOYMENT.md) for Docker Compose VPS deployment, Let's Encrypt HTTPS + auto-renewal, `pg_dump` backup/restore scripts, and High Availability notes.

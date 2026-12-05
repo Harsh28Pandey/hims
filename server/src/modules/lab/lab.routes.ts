@@ -5,8 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { BadRequestError, ForbiddenError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRelations, decimal } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
-import { createPdfResponse, drawHospitalHeader } from '../../lib/pdf';
+import { createPdfResponse, drawHospitalHeader, finalizePdfResponse } from '../../lib/pdf';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -225,8 +224,6 @@ router.post(
       });
     });
 
-    emitHospitalEvent(hospitalId, 'lab:updated', { orderId: created.id });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'lab' });
     sendSuccess(res, created, 201);
   }
 );
@@ -251,7 +248,6 @@ router.patch(
         collectedById: req.auth!.userId
       }
     });
-    emitHospitalEvent(req.auth!.hospitalId!, 'lab:updated', { orderId: id });
     sendSuccess(res, updated);
   }
 );
@@ -276,7 +272,6 @@ router.patch(
         collectedById: order.collectedById || req.auth!.userId
       }
     });
-    emitHospitalEvent(req.auth!.hospitalId!, 'lab:updated', { orderId: id });
     sendSuccess(res, updated);
   }
 );
@@ -352,8 +347,6 @@ router.post(
       });
     });
 
-    emitHospitalEvent(hospitalId, 'lab:updated', { orderId: id });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'lab' });
     sendSuccess(res, updated);
   }
 );
@@ -373,7 +366,6 @@ router.patch(
       where: { id },
       data: { status: LabOrderStatus.CANCELLED }
     });
-    emitHospitalEvent(req.auth!.hospitalId!, 'lab:updated', { orderId: id });
     sendSuccess(res, updated);
   }
 );
@@ -441,7 +433,7 @@ router.get('/orders/:id/report-pdf', async (req: Request, res: Response) => {
     .fontSize(10)
     .fillColor('#0f172a')
     .text(`Verified By: ${order.verifiedBy?.fullName || 'Authorized Lab Staff'}`, { align: 'right' });
-  doc.end();
+  await finalizePdfResponse(doc, res);
 });
 
 export default router;

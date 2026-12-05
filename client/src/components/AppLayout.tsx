@@ -23,7 +23,6 @@ import {
   X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useHospitalSocket } from '../hooks/useHospitalSocket';
 import { Role } from '../types/auth';
 
 interface NavItem {
@@ -152,7 +151,6 @@ export function DemoBanner() {
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  useHospitalSocket();
   const { user, hospital, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const location = useLocation();

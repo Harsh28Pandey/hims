@@ -46,7 +46,7 @@ const OBJECTIVES = [
   },
   {
     title: 'Real-Time Analytics',
-    description: 'Live bed occupancy, revenue trends in INR, lab turnaround, and reorder alerts powered by Socket.IO & SQL.',
+    description: 'Live bed occupancy, revenue trends in INR, lab turnaround, and reorder alerts powered by auto-refreshing queries & SQL.',
     icon: <BarChart3 className="h-5 w-5 text-indigo-600" />,
     bg: 'bg-indigo-50 border-indigo-100'
   }
@@ -67,7 +67,7 @@ const MODULES = [
 
 const PIPELINE = [
   { step: '01', name: 'Plan', detail: 'Multi-tenant RBAC matrix, PostgreSQL constraints, and clinical workflow mapping.' },
-  { step: '02', name: 'Design', detail: 'Normalized Prisma schema, medical blue/white design system, and REST + Socket.IO APIs.' },
+  { step: '02', name: 'Design', detail: 'Normalized Prisma schema, medical blue/white design system, and serverless-ready REST APIs.' },
   { step: '03', name: 'Develop', detail: '10 connected hospital modules backed by transactional Decimal and isolation guards.' },
   { step: '04', name: 'Test', detail: 'Vitest + Supertest API suite and Playwright end-to-end multi-role verification.' },
   { step: '05', name: 'Deploy', detail: 'Non-root multi-stage Docker images, Nginx SSL proxy, and automated pg_dump backups.' }
@@ -80,7 +80,7 @@ const TECH_STACK = [
   'React Hook Form + Zod',
   'Node.js LTS + Express 5',
   'Prisma ORM + PostgreSQL 16',
-  'Socket.IO Real-Time Rooms',
+  'TanStack Query 10s Live Polling',
   'JWT + Rotating Refresh Cookies',
   'Docker Compose + Nginx + SSL',
   'Vitest + Supertest + Playwright'
@@ -218,7 +218,7 @@ export default function LandingPage() {
               <div className="rounded-2xl border border-sky-200 bg-sky-50 p-4">
                 <Globe className="h-6 w-6 text-sky-600 mx-auto mb-2" />
                 <div className="text-xs font-bold text-slate-900">React + Vite SPA</div>
-                <div className="text-[11px] text-slate-600 mt-1">10 Role Portals & Socket.IO Client</div>
+                <div className="text-[11px] text-slate-600 mt-1">10 Role Portals & Auto-Polling</div>
               </div>
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50 p-4">
                 <Server className="h-6 w-6 text-indigo-600 mx-auto mb-2" />
@@ -307,7 +307,7 @@ export default function LandingPage() {
           <h3 className="text-base font-bold text-slate-900">Production Deployment</h3>
           <ul className="space-y-2 text-xs text-slate-600">
             <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" /> Non-root multi-stage Docker images & private PostgreSQL network</li>
-            <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" /> Nginx static serving + API & Socket.IO reverse proxy + Let&apos;s Encrypt SSL</li>
+            <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" /> Serverless API + SPA CDN rewrites, or Docker + Nginx + Let&apos;s Encrypt SSL</li>
             <li className="flex items-start gap-2"><CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" /> Daily automated pg_dump backups with retention & verified restore script</li>
           </ul>
         </div>

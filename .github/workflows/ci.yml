@@ -28,8 +28,10 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://hims_user:hims_ci_password@localhost:5432/hims_db?schema=public
+      DIRECT_URL: postgresql://hims_user:hims_ci_password@localhost:5432/hims_db?schema=public
       JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters-long
       JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters-long
+      CRON_SECRET: ci-cron-secret-minimum-16-chars
       DEMO_MODE: "true"
       DEMO_USER_PASSWORD: DemoPass@2026!
       VITE_API_URL: /api/v1

@@ -1173,7 +1173,7 @@ async function seedHospital(spec: HospitalSeedSpec, passwordHash: string, now: D
 }
 
 async function main() {
-  const demoPassword = process.env.DEMO_USER_PASSWORD || 'DemoPass@2026!';
+  const demoPassword = process.env.DEMO_USER_PASSWORD || process.env.DEMO_PASSWORD || 'DemoPass@2026!';
   const rounds = Number(process.env.BCRYPT_ROUNDS || 10);
   const passwordHash = await bcrypt.hash(demoPassword, rounds);
   const now = new Date();

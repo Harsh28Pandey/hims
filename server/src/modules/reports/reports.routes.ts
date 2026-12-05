@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { sendSuccess } from '../../lib/errors';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { createPdfResponse, drawHospitalHeader } from '../../lib/pdf';
+import { createPdfResponse, drawHospitalHeader, finalizePdfResponse } from '../../lib/pdf';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -262,7 +262,7 @@ router.get('/export/pdf', async (req: Request, res: Response) => {
     });
   }
 
-  doc.end();
+  await finalizePdfResponse(doc, res);
 });
 
 export default router;

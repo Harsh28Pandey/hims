@@ -85,7 +85,8 @@ export default function OpdPage() {
     queryFn: () =>
       apiRequestWithMeta<OpdVisitRow[]>(
         `/opd?q=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&limit=20`
-      )
+      ),
+    refetchInterval: 10000
   });
 
   const optionsQuery = useQuery({

@@ -9,6 +9,28 @@ export function createPdfResponse(res: Response, filename: string): PDFKit.PDFDo
   return doc;
 }
 
+export function finalizePdfResponse(doc: PDFKit.PDFDocument, res: Response): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onDone = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = (err: Error) => {
+      cleanup();
+      reject(err);
+    };
+    const cleanup = () => {
+      res.off('finish', onDone);
+      res.off('close', onDone);
+      doc.off('error', onError);
+    };
+    res.on('finish', onDone);
+    res.on('close', onDone);
+    doc.on('error', onError);
+    doc.end();
+  });
+}
+
 export function drawHospitalHeader(
   doc: PDFKit.PDFDocument,
   hospital: { name: string; address: string; city: string; state: string; phone: string; email: string; gstin?: string | null },

@@ -70,7 +70,8 @@ export default function DashboardPage() {
   const { user, hospital } = useAuth();
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['dashboard-metrics', hospital?.id],
-    queryFn: () => apiRequest<DashboardMetricsResponse>('/dashboard/metrics')
+    queryFn: () => apiRequest<DashboardMetricsResponse>('/dashboard/metrics'),
+    refetchInterval: 10000
   });
 
   if (isLoading) return <LoadingState label="Loading live dashboard metrics..." />;

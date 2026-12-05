@@ -5,8 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { BadRequestError, ForbiddenError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRelations, decimal } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
-import { createPdfResponse, drawHospitalHeader } from '../../lib/pdf';
+import { createPdfResponse, drawHospitalHeader, finalizePdfResponse } from '../../lib/pdf';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -192,8 +191,6 @@ router.post(
       });
     });
 
-    emitHospitalEvent(hospitalId, 'billing:updated', { invoiceId: created.id });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'billing' });
     sendSuccess(res, created, 201);
   }
 );
@@ -276,7 +273,6 @@ router.patch(
       });
     });
 
-    emitHospitalEvent(hospitalId, 'billing:updated', { invoiceId: id });
     sendSuccess(res, updated);
   }
 );
@@ -356,8 +352,6 @@ router.post(
       ipAddress: req.ip
     });
 
-    emitHospitalEvent(hospitalId, 'billing:updated', { invoiceId: id });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'billing' });
     sendSuccess(res, result, 201);
   }
 );
@@ -377,7 +371,6 @@ router.patch(
       where: { id },
       data: { status: InvoiceStatus.CANCELLED, balanceAmount: decimal('0.00') }
     });
-    emitHospitalEvent(req.auth!.hospitalId!, 'billing:updated', { invoiceId: id });
     sendSuccess(res, updated);
   }
 );
@@ -463,7 +456,7 @@ router.get('/invoices/:id/pdf', async (req: Request, res: Response) => {
   }
 
   doc.moveDown(1.2).fontSize(8.5).fillColor('#64748b').text('Demo application - simulated billing & receipt document.');
-  doc.end();
+  await finalizePdfResponse(doc, res);
 });
 
 export default router;

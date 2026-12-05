@@ -32,6 +32,9 @@ test('Phase 7: Public Landing Page (desktop & mobile) and Patient Portal work cl
   await page.getByRole('button', { name: /patient@apollocare\.demo/i }).click();
   await page.waitForURL('**/app/portal');
   await expect(page.getByText('Patient Health Portal')).toBeVisible();
+  await page.reload();
+  await page.waitForURL('**/app/portal');
+  await expect(page.getByText('Patient Health Portal')).toBeVisible();
   await page.getByRole('button', { name: /Prescriptions/i }).click();
   await page.getByRole('button', { name: /Lab Reports/i }).click();
   await page.getByRole('button', { name: /Bills & Receipts/i }).click();

@@ -16,6 +16,9 @@ export const openApiSpec = {
     }
   },
   paths: {
+    '/health': {
+      get: { summary: 'Database connectivity and API health check', responses: { '200': { description: 'Healthy' }, '503': { description: 'Database unavailable' } } }
+    },
     '/meta': {
       get: { summary: 'Public API metadata', responses: { '200': { description: 'Metadata response' } } }
     },
@@ -138,6 +141,48 @@ export const openApiSpec = {
     },
     '/reports/export/pdf': {
       get: { security: [{ bearerAuth: [] }], summary: 'Export analytics summary as PDF', responses: { '200': { description: 'PDF stream' } } }
+    },
+    '/cron/cleanup': {
+      get: { summary: 'Daily database token and rate-limit cleanup protected by CRON_SECRET', responses: { '200': { description: 'Cleanup summary' }, '401': { description: 'Unauthorized' } } }
     }
   }
 };
+
+export function renderOpenApiDocsHtml(): string {
+  const entries = Object.entries(openApiSpec.paths)
+    .map(([routePath, methods]) => {
+      const methodBadges = Object.entries(methods as Record<string, { summary?: string }>)
+        .map(
+          ([method, meta]) =>
+            `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #e2e8f0;"><span style="font-weight:700;font-size:11px;text-transform:uppercase;padding:3px 8px;border-radius:6px;background:#0284c7;color:#fff;min-width:56px;text-align:center;">${method}</span><code style="font-size:13px;color:#0f172a;font-weight:600;">/api/v1${routePath}</code><span style="font-size:13px;color:#475569;margin-left:auto;">${meta.summary || ''}</span></div>`
+        )
+        .join('');
+      return methodBadges;
+    })
+    .join('');
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HIMS API - Swagger UI</title>
+  </head>
+  <body style="margin:0;font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;">
+    <header style="background:#0369a1;color:#fff;padding:20px 24px;">
+      <div style="max-width:960px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div>
+          <h1 style="margin:0;font-size:22px;">HIMS API</h1>
+          <p style="margin:4px 0 0;font-size:13px;color:#bae6fd;">Swagger UI OpenAPI 3.0.3 Reference (v${openApiSpec.info.version})</p>
+        </div>
+        <a href="/api/docs/openapi.json" style="background:#fff;color:#0369a1;text-decoration:none;padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;">OpenAPI JSON</a>
+      </div>
+    </header>
+    <main style="max-width:960px;margin:24px auto;padding:0 16px;">
+      <div style="background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
+        ${entries}
+      </div>
+    </main>
+  </body>
+</html>`;
+}

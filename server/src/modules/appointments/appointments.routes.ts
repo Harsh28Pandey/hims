@@ -4,7 +4,6 @@ import { AppointmentStatus, OpdStatus, Prisma, Role } from '@prisma/client';
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRelations } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -163,7 +162,6 @@ router.post(
         }
       });
 
-      emitHospitalEvent(hospitalId, 'appointment:updated', { appointmentId: created.id });
       sendSuccess(res, created, 201);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -215,7 +213,6 @@ router.patch(
           activeSlotKey
         }
       });
-      emitHospitalEvent(hospitalId, 'appointment:updated', { appointmentId: updated.id });
       sendSuccess(res, updated);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -283,8 +280,6 @@ router.post(
       return { appointment: updatedAppt, opdVisit };
     });
 
-    emitHospitalEvent(hospitalId, 'opd:updated', { visitId: result.opdVisit.id });
-    emitHospitalEvent(hospitalId, 'appointment:updated', { appointmentId: id });
     sendSuccess(res, result);
   }
 );
@@ -327,7 +322,6 @@ router.patch(
       ipAddress: req.ip
     });
 
-    emitHospitalEvent(hospitalId, 'appointment:updated', { appointmentId: id });
     sendSuccess(res, updated);
   }
 );

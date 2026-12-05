@@ -12,7 +12,6 @@ import { prisma } from '../../lib/prisma';
 import { BadRequestError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRecord, assertSameHospitalRelations, decimal } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -472,8 +471,6 @@ router.post(
       ipAddress: req.ip
     });
 
-    emitHospitalEvent(hospitalId, 'billing:updated', { source: 'pharmacy' });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'pharmacy' });
     sendSuccess(res, result, 201);
   }
 );

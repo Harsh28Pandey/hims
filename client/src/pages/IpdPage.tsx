@@ -95,7 +95,8 @@ export default function IpdPage() {
 
   const bedMapQuery = useQuery({
     queryKey: ['ipd-bed-map'],
-    queryFn: () => apiRequest<WardMap[]>('/ipd/bed-map')
+    queryFn: () => apiRequest<WardMap[]>('/ipd/bed-map'),
+    refetchInterval: 10000
   });
 
   const admissionsQuery = useQuery({
@@ -103,7 +104,8 @@ export default function IpdPage() {
     queryFn: () =>
       apiRequestWithMeta<AdmissionRow[]>(
         `/ipd/admissions?q=${encodeURIComponent(search)}&status=${statusFilter}&page=${page}&limit=15`
-      )
+      ),
+    refetchInterval: 10000
   });
 
   const detailQuery = useQuery({

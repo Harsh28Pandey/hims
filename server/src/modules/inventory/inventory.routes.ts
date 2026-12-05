@@ -4,7 +4,6 @@ import { InventoryCategory, InventoryTxnType, Prisma, Role } from '@prisma/clien
 import { BadRequestError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRelations, decimal } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
 
 const router = Router();
 
@@ -250,7 +249,6 @@ router.post(
       return txn;
     });
 
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'inventory' });
     sendSuccess(res, result, 201);
   }
 );

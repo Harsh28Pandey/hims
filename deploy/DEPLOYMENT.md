@@ -53,10 +53,11 @@ Edit `.env` (`nano .env`) and set:
 
 ```dotenv
 NODE_ENV=production
-PORT=4000
+PORT=5000
 DOMAIN=hims.yourdomain.com
 CERTBOT_EMAIL=admin@yourdomain.com
 CORS_ORIGIN=https://hims.yourdomain.com
+CLIENT_URL=https://hims.yourdomain.com
 APP_URL=https://hims.yourdomain.com
 API_URL=https://hims.yourdomain.com
 
@@ -64,9 +65,11 @@ POSTGRES_USER=hims_user
 POSTGRES_PASSWORD=<GENERATED_STRONG_DB_PASSWORD>
 POSTGRES_DB=hims_db
 DATABASE_URL=postgresql://hims_user:<GENERATED_STRONG_DB_PASSWORD>@postgres:5432/hims_db?schema=public
+DIRECT_URL=postgresql://hims_user:<GENERATED_STRONG_DB_PASSWORD>@postgres:5432/hims_db?schema=public
 
 JWT_ACCESS_SECRET=<GENERATED_32_HEX_SECRET_1>
 JWT_REFRESH_SECRET=<GENERATED_32_HEX_SECRET_2>
+CRON_SECRET=<GENERATED_24_HEX_CRON_SECRET>
 COOKIE_SECURE=true
 BCRYPT_ROUNDS=12
 
@@ -91,7 +94,7 @@ Wait for services to become healthy and verify:
 
 ```bash
 docker compose -f docker-compose.prod.yml ps
-curl -fsS https://hims.yourdomain.com/api/health
+curl -fsS https://hims.yourdomain.com/api/v1/health
 ```
 
 ### Seed Initial Demo / Bootstrap Data (Optional)
@@ -138,5 +141,5 @@ ls -lh deploy/backups/
 To evolve this deployment to true production High Availability:
 1. **Managed PostgreSQL**: Move PostgreSQL to a managed multi-AZ cluster (primary + synchronous standby + automated failover + point-in-time recovery).
 2. **Stateless API Tier + Load Balancer**: Run 2+ `server` replicas behind a cloud load balancer or Kubernetes Ingress across availability zones.
-3. **Redis Adapter for Socket.IO**: Add `@socket.io/redis-adapter` backed by managed Redis so real-time room broadcasts (`hospital:<id>`) synchronize across multiple API instances.
+3. **Stateless API Tier**: Because sessions and rate-limit buckets are stored in PostgreSQL and live updates use HTTP polling, horizontal replicas require no sticky sessions or shared in-memory state.
 4. **Off-Server Encrypted Backups**: Sync `deploy/backups/` automatically to object storage (S3 / Backblaze B2 / Spaces) with object-lock immutability.

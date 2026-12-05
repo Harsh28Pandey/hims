@@ -14,8 +14,7 @@ import { prisma } from '../../lib/prisma';
 import { BadRequestError, ForbiddenError, NotFoundError, sendSuccess } from '../../lib/errors';
 import { assertSameHospitalRelations, decimal } from '../../lib/tenantDb';
 import { authenticate, requireRoles, requireTenant } from '../../middleware/auth';
-import { emitHospitalEvent } from '../../lib/realtime';
-import { createPdfResponse, drawHospitalHeader } from '../../lib/pdf';
+import { createPdfResponse, drawHospitalHeader, finalizePdfResponse } from '../../lib/pdf';
 import { recordAuditLog } from '../../lib/audit';
 
 const router = Router();
@@ -249,8 +248,6 @@ router.post(
       return visit;
     });
 
-    emitHospitalEvent(hospitalId, 'opd:updated', { visitId: created.id });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'opd' });
     sendSuccess(res, created, 201);
   }
 );
@@ -291,7 +288,6 @@ router.patch(
       return next;
     });
 
-    emitHospitalEvent(hospitalId, 'opd:updated', { visitId: id });
     sendSuccess(res, updated);
   }
 );
@@ -324,7 +320,6 @@ router.patch(
       return v;
     });
 
-    emitHospitalEvent(hospitalId, 'opd:updated', { visitId: id });
     sendSuccess(res, updated);
   }
 );
@@ -522,11 +517,6 @@ router.post(
       return { visit: completedVisit, prescription, labOrder };
     });
 
-    emitHospitalEvent(hospitalId, 'opd:updated', { visitId: id });
-    emitHospitalEvent(hospitalId, 'lab:updated', { source: 'opd' });
-    emitHospitalEvent(hospitalId, 'billing:updated', { source: 'opd' });
-    emitHospitalEvent(hospitalId, 'dashboard:updated', { source: 'opd' });
-
     sendSuccess(res, result);
   }
 );
@@ -547,7 +537,6 @@ router.patch(
       where: { id },
       data: { status: OpdStatus.CANCELLED }
     });
-    emitHospitalEvent(req.auth!.hospitalId!, 'opd:updated', { visitId: id });
     sendSuccess(res, updated);
   }
 );
@@ -650,7 +639,7 @@ router.get('/:id/prescription-pdf', async (req: Request, res: Response) => {
   }
 
   doc.moveDown(1.5).fontSize(10).fillColor('#0f172a').text(`Signed: ${visit.doctor.user.fullName}`, { align: 'right' });
-  doc.end();
+  await finalizePdfResponse(doc, res);
 });
 
 export default router;
