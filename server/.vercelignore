@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+.vercel
+vitest.config.ts
+src/__tests__
+Dockerfile
+Dockerfile.dev
+.dockerignore
