@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.*
+.vercel
+Dockerfile
+Dockerfile.dev
+deploy-nginx.conf
+.dockerignore
