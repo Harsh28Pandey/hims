@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://YOUR_API_PROJECT.vercel.app/api/:path*"
+      "destination": "https://hims-dusky.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",
