@@ -1,0 +1,1007 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum HospitalStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Role {
+  SUPER_ADMIN
+  HOSPITAL_ADMIN
+  DOCTOR
+  RECEPTIONIST
+  NURSE
+  LAB_TECH
+  PHARMACIST
+  ACCOUNTANT
+  INVENTORY_MANAGER
+  PATIENT
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CHECKED_IN
+  IN_CONSULTATION
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum OpdStatus {
+  WAITING
+  IN_CONSULTATION
+  COMPLETED
+  CANCELLED
+}
+
+enum PrescriptionStatus {
+  PENDING
+  PARTIALLY_DISPENSED
+  DISPENSED
+  CANCELLED
+}
+
+enum WardType {
+  GENERAL
+  SEMI_PRIVATE
+  PRIVATE
+  ICU
+  NICU
+  EMERGENCY
+}
+
+enum BedStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+  RESERVED
+}
+
+enum AdmissionStatus {
+  ADMITTED
+  DISCHARGED
+}
+
+enum NoteType {
+  DOCTOR_ROUND
+  NURSING
+  PROCEDURE
+  PROGRESS
+}
+
+enum LabOrderStatus {
+  ORDERED
+  SAMPLE_COLLECTED
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+enum LabPriority {
+  ROUTINE
+  URGENT
+  STAT
+}
+
+enum AbnormalFlag {
+  NORMAL
+  LOW
+  HIGH
+  CRITICAL
+}
+
+enum DosageForm {
+  TABLET
+  CAPSULE
+  SYRUP
+  INJECTION
+  OINTMENT
+  DROPS
+  INHALER
+  OTHER
+}
+
+enum InventoryCategory {
+  SURGICAL
+  CONSUMABLE
+  EQUIPMENT
+  LINEN
+  STATIONERY
+  OTHER
+}
+
+enum InventoryTxnType {
+  PURCHASE
+  ISSUE
+  ADJUSTMENT
+  RETURN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+enum ChargeCategory {
+  CONSULTATION
+  BED
+  LAB
+  PHARMACY
+  PROCEDURE
+  OTHER
+}
+
+enum PaymentMethod {
+  CASH
+  UPI_DEMO
+  CARD_DEMO
+}
+
+model Hospital {
+  id        String         @id @default(uuid())
+  name      String
+  code      String         @unique
+  slug      String         @unique
+  address   String
+  city      String
+  state     String
+  phone     String
+  email     String
+  gstin     String?
+  status    HospitalStatus @default(ACTIVE)
+  settings  Json           @default("{}")
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  users                 User[]
+  departments           Department[]
+  doctors               Doctor[]
+  doctorSchedules       DoctorSchedule[]
+  patients              Patient[]
+  appointments          Appointment[]
+  opdVisits             OpdVisit[]
+  prescriptions         Prescription[]
+  prescriptionItems     PrescriptionItem[]
+  wards                 Ward[]
+  rooms                 Room[]
+  beds                  Bed[]
+  admissions            Admission[]
+  bedTransfers          BedTransfer[]
+  admissionNotes        AdmissionNote[]
+  patientVitals         PatientVitals[]
+  labTestCatalog        LabTestCatalog[]
+  labOrders             LabOrder[]
+  labOrderItems         LabOrderItem[]
+  medicines             Medicine[]
+  medicineBatches       MedicineBatch[]
+  pharmacyDispenses     PharmacyDispense[]
+  pharmacyDispenseItems PharmacyDispenseItem[]
+  suppliers             Supplier[]
+  inventoryItems        InventoryItem[]
+  inventoryTransactions InventoryTransaction[]
+  invoices              Invoice[]
+  invoiceItems          InvoiceItem[]
+  payments              Payment[]
+  auditLogs             AuditLog[]
+
+  @@map("hospitals")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  hospitalId   String?   @map("hospital_id")
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  fullName     String    @map("full_name")
+  phone        String?
+  role         Role
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  hospital              Hospital?              @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  refreshTokens         RefreshToken[]
+  doctorProfile         Doctor?
+  patientProfile        Patient?
+  createdAppointments   Appointment[]          @relation("AppointmentCreatedBy")
+  createdAdmissions     Admission[]            @relation("AdmissionCreatedBy")
+  bedTransfers          BedTransfer[]
+  admissionNotes        AdmissionNote[]
+  recordedVitals        PatientVitals[]
+  collectedLabOrders    LabOrder[]             @relation("LabOrderCollectedBy")
+  verifiedLabOrders     LabOrder[]             @relation("LabOrderVerifiedBy")
+  enteredLabItems       LabOrderItem[]
+  pharmacyDispenses     PharmacyDispense[]
+  inventoryTransactions InventoryTransaction[]
+  createdInvoices       Invoice[]
+  receivedPayments      Payment[]
+  auditLogs             AuditLog[]
+
+  @@index([hospitalId, role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  tokenHash    String    @unique @map("token_hash")
+  familyId     String    @map("family_id")
+  expiresAt    DateTime  @map("expires_at")
+  revokedAt    DateTime? @map("revoked_at")
+  replacedById String?   @map("replaced_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  hospitalId  String   @map("hospital_id")
+  name        String
+  code        String
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  hospital              Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  doctors               Doctor[]
+  appointments          Appointment[]
+  inventoryTransactions InventoryTransaction[]
+
+  @@unique([hospitalId, code])
+  @@unique([hospitalId, name])
+  @@index([hospitalId])
+  @@map("departments")
+}
+
+model Doctor {
+  id              String   @id @default(uuid())
+  hospitalId      String   @map("hospital_id")
+  userId          String   @unique @map("user_id")
+  departmentId    String   @map("department_id")
+  registrationNo  String   @map("registration_no")
+  specialization  String
+  qualification   String
+  consultationFee Decimal  @map("consultation_fee") @db.Decimal(10, 2)
+  slotDurationMin Int      @default(15) @map("slot_duration_min")
+  isAvailable     Boolean  @default(true) @map("is_available")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  hospital      Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  department    Department       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  schedules     DoctorSchedule[]
+  appointments  Appointment[]
+  opdVisits     OpdVisit[]
+  prescriptions Prescription[]
+  admissions    Admission[]
+  labOrders     LabOrder[]
+
+  @@unique([hospitalId, registrationNo])
+  @@index([hospitalId, departmentId])
+  @@map("doctors")
+}
+
+model DoctorSchedule {
+  id         String   @id @default(uuid())
+  hospitalId String   @map("hospital_id")
+  doctorId   String   @map("doctor_id")
+  dayOfWeek  Int      @map("day_of_week")
+  startTime  String   @map("start_time")
+  endTime    String   @map("end_time")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  doctor   Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, doctorId, dayOfWeek, startTime])
+  @@index([hospitalId, doctorId])
+  @@map("doctor_schedules")
+}
+
+model Patient {
+  id                       String   @id @default(uuid())
+  hospitalId               String   @map("hospital_id")
+  userId                   String?  @unique @map("user_id")
+  uhid                     String
+  firstName                String   @map("first_name")
+  lastName                 String   @map("last_name")
+  dateOfBirth              DateTime @map("date_of_birth") @db.Date
+  gender                   Gender
+  bloodGroup               String?  @map("blood_group")
+  phone                    String
+  email                    String?
+  address                  String
+  city                     String?
+  state                    String?
+  allergies                String?
+  chronicConditions        String?  @map("chronic_conditions")
+  emergencyContactName     String   @map("emergency_contact_name")
+  emergencyContactPhone    String   @map("emergency_contact_phone")
+  emergencyContactRelation String   @map("emergency_contact_relation")
+  isActive                 Boolean  @default(true) @map("is_active")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  hospital          Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  user              User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  appointments      Appointment[]
+  opdVisits         OpdVisit[]
+  prescriptions     Prescription[]
+  admissions        Admission[]
+  vitals            PatientVitals[]
+  labOrders         LabOrder[]
+  pharmacyDispenses PharmacyDispense[]
+  invoices          Invoice[]
+
+  @@unique([hospitalId, uhid])
+  @@index([hospitalId, phone])
+  @@index([hospitalId, lastName, firstName])
+  @@map("patients")
+}
+
+model Appointment {
+  id              String            @id @default(uuid())
+  hospitalId      String            @map("hospital_id")
+  patientId       String            @map("patient_id")
+  doctorId        String            @map("doctor_id")
+  departmentId    String            @map("department_id")
+  appointmentDate DateTime          @map("appointment_date") @db.Date
+  slotTime        String            @map("slot_time")
+  slotStartAt     DateTime          @map("slot_start_at")
+  slotEndAt       DateTime          @map("slot_end_at")
+  activeSlotKey   String?           @map("active_slot_key")
+  status          AppointmentStatus @default(SCHEDULED)
+  reason          String?
+  notes           String?
+  createdById     String?           @map("created_by_id")
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  hospital   Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient    Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor     Doctor     @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  createdBy  User?      @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  opdVisit   OpdVisit?
+
+  @@unique([hospitalId, activeSlotKey])
+  @@index([hospitalId, appointmentDate])
+  @@index([hospitalId, doctorId, appointmentDate])
+  @@index([hospitalId, patientId])
+  @@map("appointments")
+}
+
+model OpdVisit {
+  id              String    @id @default(uuid())
+  hospitalId      String    @map("hospital_id")
+  patientId       String    @map("patient_id")
+  doctorId        String    @map("doctor_id")
+  appointmentId   String?   @unique @map("appointment_id")
+  tokenNumber     Int       @map("token_number")
+  visitDate       DateTime  @map("visit_date") @db.Date
+  status          OpdStatus @default(WAITING)
+  vitals          Json?
+  chiefComplaint  String?   @map("chief_complaint")
+  symptoms        String?
+  diagnosis       String?
+  clinicalNotes   String?   @map("clinical_notes")
+  followUpDate    DateTime? @map("follow_up_date") @db.Date
+  consultationFee Decimal   @map("consultation_fee") @db.Decimal(10, 2)
+  checkedInAt     DateTime  @default(now()) @map("checked_in_at")
+  startedAt       DateTime? @map("started_at")
+  completedAt     DateTime? @map("completed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  hospital      Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient       Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor        Doctor          @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  appointment   Appointment?    @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  prescriptions Prescription[]
+  labOrders     LabOrder[]
+  vitalsLogs    PatientVitals[]
+  invoices      Invoice[]
+
+  @@unique([hospitalId, visitDate, tokenNumber])
+  @@index([hospitalId, visitDate, status])
+  @@index([hospitalId, doctorId, visitDate])
+  @@map("opd_visits")
+}
+
+model Prescription {
+  id          String             @id @default(uuid())
+  hospitalId  String             @map("hospital_id")
+  opdVisitId  String?            @map("opd_visit_id")
+  admissionId String?            @map("admission_id")
+  patientId   String             @map("patient_id")
+  doctorId    String             @map("doctor_id")
+  notes       String?
+  status      PrescriptionStatus @default(PENDING)
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  hospital  Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  opdVisit  OpdVisit?          @relation(fields: [opdVisitId], references: [id], onDelete: SetNull)
+  admission Admission?         @relation(fields: [admissionId], references: [id], onDelete: SetNull)
+  patient   Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor    Doctor             @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  items     PrescriptionItem[]
+  dispenses PharmacyDispense[]
+
+  @@index([hospitalId, patientId])
+  @@index([hospitalId, status])
+  @@map("prescriptions")
+}
+
+model PrescriptionItem {
+  id                 String   @id @default(uuid())
+  hospitalId         String   @map("hospital_id")
+  prescriptionId     String   @map("prescription_id")
+  medicineId         String?  @map("medicine_id")
+  medicineName       String   @map("medicine_name")
+  dosage             String
+  frequency          String
+  durationDays       Int      @map("duration_days")
+  quantityPrescribed Int      @map("quantity_prescribed")
+  quantityDispensed  Int      @default(0) @map("quantity_dispensed")
+  instructions       String?
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  hospital     Hospital     @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine     Medicine?    @relation(fields: [medicineId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, prescriptionId])
+  @@map("prescription_items")
+}
+
+model Ward {
+  id         String   @id @default(uuid())
+  hospitalId String   @map("hospital_id")
+  name       String
+  code       String
+  type       WardType
+  floor      String
+  dailyRate  Decimal  @map("daily_rate") @db.Decimal(10, 2)
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  rooms    Room[]
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId])
+  @@map("wards")
+}
+
+model Room {
+  id         String   @id @default(uuid())
+  hospitalId String   @map("hospital_id")
+  wardId     String   @map("ward_id")
+  roomNumber String   @map("room_number")
+  floor      String
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  ward     Ward     @relation(fields: [wardId], references: [id], onDelete: Restrict)
+  beds     Bed[]
+
+  @@unique([hospitalId, wardId, roomNumber])
+  @@index([hospitalId, wardId])
+  @@map("rooms")
+}
+
+model Bed {
+  id                String    @id @default(uuid())
+  hospitalId        String    @map("hospital_id")
+  roomId            String    @map("room_id")
+  bedNumber         String    @map("bed_number")
+  status            BedStatus @default(AVAILABLE)
+  dailyRateOverride Decimal?  @map("daily_rate_override") @db.Decimal(10, 2)
+  isActive          Boolean   @default(true) @map("is_active")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  hospital         Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  room             Room          @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  admissions       Admission[]   @relation("AdmissionBed")
+  activeAdmission  Admission?    @relation("AdmissionActiveBed")
+  transfersFrom    BedTransfer[] @relation("TransferFromBed")
+  transfersTo      BedTransfer[] @relation("TransferToBed")
+
+  @@unique([hospitalId, roomId, bedNumber])
+  @@index([hospitalId, status])
+  @@map("beds")
+}
+
+model Admission {
+  id                    String          @id @default(uuid())
+  hospitalId            String          @map("hospital_id")
+  admissionNumber       String          @map("admission_number")
+  patientId             String          @map("patient_id")
+  doctorId              String          @map("doctor_id")
+  bedId                 String          @map("bed_id")
+  activeBedId           String?         @unique @map("active_bed_id")
+  status                AdmissionStatus @default(ADMITTED)
+  admittedAt            DateTime        @default(now()) @map("admitted_at")
+  dischargedAt          DateTime?       @map("discharged_at")
+  admissionReason       String          @map("admission_reason")
+  initialDiagnosis      String?         @map("initial_diagnosis")
+  dischargeSummary      String?         @map("discharge_summary")
+  dischargeInstructions String?         @map("discharge_instructions")
+  followUpDate          DateTime?       @map("follow_up_date") @db.Date
+  bedDaysBilled         Int             @default(0) @map("bed_days_billed")
+  createdById           String?         @map("created_by_id")
+  createdAt             DateTime        @default(now()) @map("created_at")
+  updatedAt             DateTime        @updatedAt @map("updated_at")
+
+  hospital      Hospital        @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient       Patient         @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor        Doctor          @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  bed           Bed             @relation("AdmissionBed", fields: [bedId], references: [id], onDelete: Restrict)
+  activeBed     Bed?            @relation("AdmissionActiveBed", fields: [activeBedId], references: [id], onDelete: Restrict)
+  createdBy     User?           @relation("AdmissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  transfers     BedTransfer[]
+  notes         AdmissionNote[]
+  vitals        PatientVitals[]
+  prescriptions Prescription[]
+  labOrders     LabOrder[]
+  invoices      Invoice[]
+
+  @@unique([hospitalId, admissionNumber])
+  @@index([hospitalId, status])
+  @@index([hospitalId, patientId])
+  @@map("admissions")
+}
+
+model BedTransfer {
+  id              String   @id @default(uuid())
+  hospitalId      String   @map("hospital_id")
+  admissionId     String   @map("admission_id")
+  fromBedId       String   @map("from_bed_id")
+  toBedId         String   @map("to_bed_id")
+  transferredById String?  @map("transferred_by_id")
+  reason          String?
+  transferredAt   DateTime @default(now()) @map("transferred_at")
+
+  hospital      Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  admission     Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  fromBed       Bed       @relation("TransferFromBed", fields: [fromBedId], references: [id], onDelete: Restrict)
+  toBed         Bed       @relation("TransferToBed", fields: [toBedId], references: [id], onDelete: Restrict)
+  transferredBy User?     @relation(fields: [transferredById], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, admissionId])
+  @@map("bed_transfers")
+}
+
+model AdmissionNote {
+  id          String   @id @default(uuid())
+  hospitalId  String   @map("hospital_id")
+  admissionId String   @map("admission_id")
+  authorId    String   @map("author_id")
+  noteType    NoteType @map("note_type")
+  note        String
+  recordedAt  DateTime @default(now()) @map("recorded_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  hospital  Hospital  @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([hospitalId, admissionId])
+  @@map("admission_notes")
+}
+
+model PatientVitals {
+  id              String   @id @default(uuid())
+  hospitalId      String   @map("hospital_id")
+  patientId       String   @map("patient_id")
+  admissionId     String?  @map("admission_id")
+  opdVisitId      String?  @map("opd_visit_id")
+  recordedById    String   @map("recorded_by_id")
+  bpSystolic      Int?     @map("bp_systolic")
+  bpDiastolic     Int?     @map("bp_diastolic")
+  pulse           Int?
+  temperature     Decimal? @db.Decimal(4, 1)
+  spo2            Int?
+  respiratoryRate Int?     @map("respiratory_rate")
+  weight          Decimal? @db.Decimal(5, 2)
+  notes           String?
+  recordedAt      DateTime @default(now()) @map("recorded_at")
+
+  hospital   Hospital   @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient    Patient    @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  admission  Admission? @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  opdVisit   OpdVisit?  @relation(fields: [opdVisitId], references: [id], onDelete: Cascade)
+  recordedBy User       @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([hospitalId, patientId])
+  @@index([hospitalId, admissionId])
+  @@map("patient_vitals")
+}
+
+model LabTestCatalog {
+  id              String   @id @default(uuid())
+  hospitalId      String   @map("hospital_id")
+  code            String
+  name            String
+  category        String
+  sampleType      String   @map("sample_type")
+  unit            String
+  normalRangeMin  Decimal? @map("normal_range_min") @db.Decimal(10, 2)
+  normalRangeMax  Decimal? @map("normal_range_max") @db.Decimal(10, 2)
+  referenceText   String?  @map("reference_text")
+  price           Decimal  @db.Decimal(10, 2)
+  turnaroundHours Int      @default(24) @map("turnaround_hours")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  hospital   Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  orderItems LabOrderItem[]
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId, category])
+  @@map("lab_test_catalog")
+}
+
+model LabOrder {
+  id                String         @id @default(uuid())
+  hospitalId        String         @map("hospital_id")
+  orderNumber       String         @map("order_number")
+  patientId         String         @map("patient_id")
+  doctorId          String         @map("doctor_id")
+  opdVisitId        String?        @map("opd_visit_id")
+  admissionId       String?        @map("admission_id")
+  status            LabOrderStatus @default(ORDERED)
+  priority          LabPriority    @default(ROUTINE)
+  clinicalNotes     String?        @map("clinical_notes")
+  orderedAt         DateTime       @default(now()) @map("ordered_at")
+  sampleCollectedAt DateTime?      @map("sample_collected_at")
+  completedAt       DateTime?      @map("completed_at")
+  collectedById     String?        @map("collected_by_id")
+  verifiedById      String?        @map("verified_by_id")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  hospital    Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient     Patient        @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor      Doctor         @relation(fields: [doctorId], references: [id], onDelete: Restrict)
+  opdVisit    OpdVisit?      @relation(fields: [opdVisitId], references: [id], onDelete: SetNull)
+  admission   Admission?     @relation(fields: [admissionId], references: [id], onDelete: SetNull)
+  collectedBy User?          @relation("LabOrderCollectedBy", fields: [collectedById], references: [id], onDelete: SetNull)
+  verifiedBy  User?          @relation("LabOrderVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  items       LabOrderItem[]
+
+  @@unique([hospitalId, orderNumber])
+  @@index([hospitalId, status])
+  @@index([hospitalId, patientId])
+  @@map("lab_orders")
+}
+
+model LabOrderItem {
+  id             String       @id @default(uuid())
+  hospitalId     String       @map("hospital_id")
+  labOrderId     String       @map("lab_order_id")
+  testCatalogId  String       @map("test_catalog_id")
+  testName       String       @map("test_name")
+  price          Decimal      @db.Decimal(10, 2)
+  resultValue    String?      @map("result_value")
+  numericResult  Decimal?     @map("numeric_result") @db.Decimal(12, 4)
+  unit           String
+  referenceRange String       @map("reference_range")
+  isAbnormal     Boolean      @default(false) @map("is_abnormal")
+  abnormalFlag   AbnormalFlag @default(NORMAL) @map("abnormal_flag")
+  remarks        String?
+  enteredById    String?      @map("entered_by_id")
+  enteredAt      DateTime?    @map("entered_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  hospital    Hospital       @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  labOrder    LabOrder       @relation(fields: [labOrderId], references: [id], onDelete: Cascade)
+  testCatalog LabTestCatalog @relation(fields: [testCatalogId], references: [id], onDelete: Restrict)
+  enteredBy   User?          @relation(fields: [enteredById], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, labOrderId])
+  @@map("lab_order_items")
+}
+
+model Medicine {
+  id           String     @id @default(uuid())
+  hospitalId   String     @map("hospital_id")
+  code         String
+  name         String
+  genericName  String     @map("generic_name")
+  manufacturer String
+  category     String
+  dosageForm   DosageForm @map("dosage_form")
+  strength     String
+  unitPrice    Decimal    @map("unit_price") @db.Decimal(10, 2)
+  gstPercent   Decimal    @default(5) @map("gst_percent") @db.Decimal(5, 2)
+  reorderLevel Int        @default(50) @map("reorder_level")
+  isActive     Boolean    @default(true) @map("is_active")
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  hospital          Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  batches           MedicineBatch[]
+  prescriptionItems PrescriptionItem[]
+  dispenseItems     PharmacyDispenseItem[]
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId, name])
+  @@map("medicines")
+}
+
+model MedicineBatch {
+  id                String   @id @default(uuid())
+  hospitalId        String   @map("hospital_id")
+  medicineId        String   @map("medicine_id")
+  batchNumber       String   @map("batch_number")
+  expiryDate        DateTime @map("expiry_date") @db.Date
+  quantityReceived  Int      @map("quantity_received")
+  quantityAvailable Int      @map("quantity_available")
+  purchasePrice     Decimal  @map("purchase_price") @db.Decimal(10, 2)
+  sellingPrice      Decimal  @map("selling_price") @db.Decimal(10, 2)
+  receivedAt        DateTime @default(now()) @map("received_at")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  hospital      Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  medicine      Medicine               @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  dispenseItems PharmacyDispenseItem[]
+
+  @@unique([hospitalId, medicineId, batchNumber])
+  @@index([hospitalId, medicineId, expiryDate])
+  @@map("medicine_batches")
+}
+
+model PharmacyDispense {
+  id             String   @id @default(uuid())
+  hospitalId     String   @map("hospital_id")
+  dispenseNumber String   @map("dispense_number")
+  patientId      String   @map("patient_id")
+  prescriptionId String?  @map("prescription_id")
+  dispensedById  String   @map("dispensed_by_id")
+  totalAmount    Decimal  @map("total_amount") @db.Decimal(12, 2)
+  invoiceId      String?  @map("invoice_id")
+  dispensedAt    DateTime @default(now()) @map("dispensed_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  hospital     Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient      Patient                @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  prescription Prescription?          @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  dispensedBy  User                   @relation(fields: [dispensedById], references: [id], onDelete: Restrict)
+  invoice      Invoice?               @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  items        PharmacyDispenseItem[]
+
+  @@unique([hospitalId, dispenseNumber])
+  @@index([hospitalId, patientId])
+  @@map("pharmacy_dispenses")
+}
+
+model PharmacyDispenseItem {
+  id         String   @id @default(uuid())
+  hospitalId String   @map("hospital_id")
+  dispenseId String   @map("dispense_id")
+  medicineId String   @map("medicine_id")
+  batchId    String   @map("batch_id")
+  quantity   Int
+  unitPrice  Decimal  @map("unit_price") @db.Decimal(10, 2)
+  gstPercent Decimal  @map("gst_percent") @db.Decimal(5, 2)
+  lineTotal  Decimal  @map("line_total") @db.Decimal(12, 2)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  hospital Hospital         @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  dispense PharmacyDispense @relation(fields: [dispenseId], references: [id], onDelete: Cascade)
+  medicine Medicine         @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  batch    MedicineBatch    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([hospitalId, dispenseId])
+  @@map("pharmacy_dispense_items")
+}
+
+model Supplier {
+  id            String   @id @default(uuid())
+  hospitalId    String   @map("hospital_id")
+  code          String
+  name          String
+  contactPerson String   @map("contact_person")
+  phone         String
+  email         String?
+  address       String
+  gstin         String?
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  hospital     Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  items        InventoryItem[]
+  transactions InventoryTransaction[]
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId])
+  @@map("suppliers")
+}
+
+model InventoryItem {
+  id           String            @id @default(uuid())
+  hospitalId   String            @map("hospital_id")
+  code         String
+  name         String
+  category     InventoryCategory
+  unit         String
+  currentStock Int               @default(0) @map("current_stock")
+  reorderLevel Int               @default(10) @map("reorder_level")
+  unitCost     Decimal           @map("unit_cost") @db.Decimal(10, 2)
+  supplierId   String?           @map("supplier_id")
+  isActive     Boolean           @default(true) @map("is_active")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  hospital     Hospital               @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  supplier     Supplier?              @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  transactions InventoryTransaction[]
+
+  @@unique([hospitalId, code])
+  @@index([hospitalId, category])
+  @@map("inventory_items")
+}
+
+model InventoryTransaction {
+  id            String           @id @default(uuid())
+  hospitalId    String           @map("hospital_id")
+  itemId        String           @map("item_id")
+  supplierId    String?          @map("supplier_id")
+  departmentId  String?          @map("department_id")
+  type          InventoryTxnType
+  quantity      Int
+  unitCost      Decimal          @map("unit_cost") @db.Decimal(10, 2)
+  totalCost     Decimal          @map("total_cost") @db.Decimal(12, 2)
+  referenceNo   String?          @map("reference_no")
+  notes         String?
+  performedById String           @map("performed_by_id")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  hospital    Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  item        InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  supplier    Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  department  Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  performedBy User          @relation(fields: [performedById], references: [id], onDelete: Restrict)
+
+  @@index([hospitalId, itemId])
+  @@index([hospitalId, createdAt])
+  @@map("inventory_transactions")
+}
+
+model Invoice {
+  id             String        @id @default(uuid())
+  hospitalId     String        @map("hospital_id")
+  invoiceNumber  String        @map("invoice_number")
+  patientId      String        @map("patient_id")
+  opdVisitId     String?       @map("opd_visit_id")
+  admissionId    String?       @map("admission_id")
+  status         InvoiceStatus @default(DRAFT)
+  subtotal       Decimal       @default(0) @db.Decimal(12, 2)
+  discountAmount Decimal       @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  taxPercent     Decimal       @default(0) @map("tax_percent") @db.Decimal(5, 2)
+  taxAmount      Decimal       @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  totalAmount    Decimal       @default(0) @map("total_amount") @db.Decimal(12, 2)
+  paidAmount     Decimal       @default(0) @map("paid_amount") @db.Decimal(12, 2)
+  balanceAmount  Decimal       @default(0) @map("balance_amount") @db.Decimal(12, 2)
+  notes          String?
+  issuedAt       DateTime?     @map("issued_at")
+  dueDate        DateTime?     @map("due_date")
+  createdById    String?       @map("created_by_id")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  hospital  Hospital           @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  patient   Patient            @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  opdVisit  OpdVisit?          @relation(fields: [opdVisitId], references: [id], onDelete: SetNull)
+  admission Admission?         @relation(fields: [admissionId], references: [id], onDelete: SetNull)
+  createdBy User?              @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items     InvoiceItem[]
+  payments  Payment[]
+  dispenses PharmacyDispense[]
+
+  @@unique([hospitalId, invoiceNumber])
+  @@index([hospitalId, status])
+  @@index([hospitalId, patientId])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String         @id @default(uuid())
+  hospitalId  String         @map("hospital_id")
+  invoiceId   String         @map("invoice_id")
+  category    ChargeCategory
+  referenceId String?        @map("reference_id")
+  description String
+  quantity    Int            @default(1)
+  unitPrice   Decimal        @map("unit_price") @db.Decimal(12, 2)
+  taxPercent  Decimal        @default(0) @map("tax_percent") @db.Decimal(5, 2)
+  lineTotal   Decimal        @map("line_total") @db.Decimal(12, 2)
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  invoice  Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([hospitalId, invoiceId])
+  @@map("invoice_items")
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  hospitalId      String        @map("hospital_id")
+  invoiceId       String        @map("invoice_id")
+  receiptNumber   String        @map("receipt_number")
+  amount          Decimal       @db.Decimal(12, 2)
+  method          PaymentMethod
+  referenceNumber String?       @map("reference_number")
+  notes           String?
+  receivedById    String?       @map("received_by_id")
+  paidAt          DateTime      @default(now()) @map("paid_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+
+  hospital   Hospital @relation(fields: [hospitalId], references: [id], onDelete: Restrict)
+  invoice    Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  receivedBy User?    @relation(fields: [receivedById], references: [id], onDelete: SetNull)
+
+  @@unique([hospitalId, receiptNumber])
+  @@index([hospitalId, invoiceId])
+  @@index([hospitalId, paidAt])
+  @@map("payments")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  hospitalId String?  @map("hospital_id")
+  userId     String?  @map("user_id")
+  userEmail  String?  @map("user_email")
+  role       String?
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  details    Json?
+  ipAddress  String?  @map("ip_address")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  hospital Hospital? @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([hospitalId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}

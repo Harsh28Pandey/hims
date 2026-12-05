@@ -1,0 +1,14 @@
+{
+  "name": "hims-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "lint": "npm --prefix server run lint && npm --prefix client run lint",
+    "test": "npm --prefix server test",
+    "test:e2e": "playwright test",
+    "build": "npm --prefix server run build && npm --prefix client run build"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}

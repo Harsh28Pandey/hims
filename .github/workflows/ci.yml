@@ -1,0 +1,74 @@
+name: HIMS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-test-build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hims_user
+          POSTGRES_PASSWORD: hims_ci_password
+          POSTGRES_DB: hims_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U hims_user -d hims_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://hims_user:hims_ci_password@localhost:5432/hims_db?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-minimum-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-minimum-32-characters-long
+      DEMO_MODE: "true"
+      DEMO_USER_PASSWORD: DemoPass@2026!
+      VITE_API_URL: /api/v1
+      VITE_DEMO_MODE: "true"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm --prefix server ci
+          npm --prefix client ci
+
+      - name: Prisma generate, migrate and idempotent seed
+        run: |
+          cd server
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+          npx prisma db seed
+
+      - name: Typecheck
+        run: |
+          npm --prefix server run lint
+          npm --prefix client run lint
+
+      - name: Run API and integration tests
+        run: npm --prefix server test
+
+      - name: Production build
+        run: |
+          npm --prefix server run build
+          npm --prefix client run build

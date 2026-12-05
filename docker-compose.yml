@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hims-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hims_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hims_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-hims_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - hims_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hims_user} -d ${POSTGRES_DB:-hims_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile.dev
+    container_name: hims-server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT:-4000}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hims_user}:${POSTGRES_PASSWORD:-hims_dev_password}@postgres:5432/${POSTGRES_DB:-hims_db}?schema=public
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-hims-local-dev-access-secret-minimum-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-hims-local-dev-refresh-secret-minimum-32-chars}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_DAYS: ${JWT_REFRESH_EXPIRES_DAYS:-7}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:3000,http://localhost}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-DemoPass@2026!}
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./server/src:/app/src
+      - ./server/prisma:/app/prisma
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile.dev
+    container_name: hims-client
+    depends_on:
+      server:
+        condition: service_healthy
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-/api/v1}
+      VITE_SOCKET_URL: ${VITE_SOCKET_URL:-http://localhost:4000}
+      VITE_DEMO_MODE: ${VITE_DEMO_MODE:-true}
+      VITE_PROXY_TARGET: http://server:4000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./client/src:/app/src
+      - ./client/index.html:/app/index.html
+      - ./client/vite.config.ts:/app/vite.config.ts
+    restart: unless-stopped
+
+volumes:
+  hims_pgdata:
