@@ -6,6 +6,7 @@ coverage/
 .env.local
 .env.*.local
 !.env.example
+.vercel
 *.log
 npm-debug.log*
 .DS_Store
